@@ -91,7 +91,7 @@ test('export handles real HTTP compressed success, conflict, decoded limits and 
       });
       await t.test(`${encoding} conflict keeps static leave-game instructions`, async () => {
         status = 409; body = JSON.stringify({error: 'owner@example.test synthetic-password '.repeat(10)});
-        await assert.rejects(request(), {message: 'Leave the game on every device, wait for your character to finish saving, then try again.'});
+        await assert.rejects(request(), {message: 'Leave the game on every device and wait for your character to finish saving. Pick up any loot you left in the game or wait about a minute for its bags to expire, then try again.'});
       });
     }
     encoding = 'gzip';
