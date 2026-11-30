@@ -100,8 +100,8 @@ test('site builds with metadata, strict same-origin WSS and preserved reference 
   assert.match(gold, /top 50%.*hiscores\/\?board=collection/);
   assert.match(gold, /Make a YouTube video about Open RotMG/);
   assert.equal((gold.match(/Per 1,000 views/g) ?? []).length, 2);
-  assert.deepEqual([...gold.matchAll(/<li>(\d+) <img/g)].map(match => Number(match[1])), [100, 100, 50, 75, 150, 250, 750, 2500, 100, 100, 50]);
-  assert.equal((gold.match(/src="coin.svg" width="12" height="12" alt="Gold"/g) ?? []).length, 12);
+  assert.deepEqual([...gold.matchAll(/<li>(\d+) <img/g)].map(match => Number(match[1])), [100, 100, 50, 75, 150, 250, 750, 2500, 100, 100, 50, 1]);
+  assert.equal((gold.match(/src="coin.svg" width="12" height="12" alt="Gold"/g) ?? []).length, 13);
   assert.match(gold, /<li>x <img[^>]+>: Use <code>\/swap<\/code> in game to trade Fame for Gold, 2:1\.<\/li>/);
   for (const [amount, colour, stars] of [[75,'Blue',13],[150,'Red',26],[250,'Orange',39],[750,'Yellow',52],[2500,'White',65]]) {
     assert.match(gold, new RegExp(`<li>${amount} <img[^>]+>: Reach ${colour} Star rank \\(${stars} stars\\)\\.`));
