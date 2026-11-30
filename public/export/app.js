@@ -3,7 +3,7 @@ class ExportError extends Error {}
 const invalid = () => new ExportError('The server returned an invalid export response. No file was downloaded.');
 const messages = {
   401: 'Email or password is incorrect. Use a registered game account, not a guest account.',
-  409: 'Leave the game on every device and wait for your character to finish saving. Pick up any loot you left in the game or wait about a minute for its bags to expire, then try again.',
+  409: 'Leave the game on every device and wait a few seconds for your character to finish saving, then try again.',
   403: 'Open https://openrotmg.org/export/ and try again from that page.',
   429: 'Too many export attempts. Wait a little before trying again.'
 };
