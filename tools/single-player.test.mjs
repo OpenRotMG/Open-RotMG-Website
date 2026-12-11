@@ -8,7 +8,7 @@ test('single-player links the qualified fixed-version portable ZIPs', async () =
   const repo = 'https://github.com/OpenRotMG/Open-RotMG-Single-Player';
   const externalLinks = [...html.matchAll(/href="(https?:[^"{]+)"/g)].map(match => match[1]);
   assert.deepEqual(externalLinks, [
-    ...['win32-x64', 'darwin-arm64', 'linux-x64'].map(target => `${repo}/releases/download/v1.0.7/openrotmg-singleplayer-1.0.7-${target}.zip`),
+    ...['win32-x64', 'darwin-arm64', 'linux-x64'].map(target => `${repo}/releases/download/v1.0.8/openrotmg-singleplayer-1.0.8-${target}.zip`),
   ]);
   for (const text of ['Can I play with friends?','Yes. Open Multiplayer and click Host world','Can I import my live server account into the singleplayer release?','Yes, use the "Import Account" option','Can I import my singleplayer account into the OpenRotMG server?','No, that would allow for duping']) assert(html.includes(text), text);
   assert.match(html,/no install or internet connection is needed/);assert.match(html,/<img class="launcher-shot" src="launcher.png"/);
