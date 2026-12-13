@@ -33,6 +33,7 @@ test('death fame posts only credentials in a no-store request and renders cards,
   assert.equal(renderCharacters(characters.slice(0, 1)).match(/<span class="done"/g).length, 2);
   assert.match(html, /title="Snake Pit \(completed\)"/);
   assert.match(html, /title="Ocean Trench \(not completed\)"/);
+  assert.doesNotMatch(html, /style=/, 'the page CSP blocks inline styles');
   assert.match(html, /<h2>Saved<\/h2><p>Level 3 Warrior<\/p><p class="fame-note">Wearing a resurrection item: this character would not die\.<\/p>/);
   assert.equal(html.match(/<table>/g).length, 1);
   assert.equal(html.match(/counters started after/g).length, 1);
