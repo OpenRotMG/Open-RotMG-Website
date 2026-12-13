@@ -10,7 +10,9 @@ const messages = {
 const classes = {768:'Rogue',775:'Archer',782:'Wizard',784:'Priest',797:'Warrior',798:'Knight',799:'Paladin',800:'Assassin',801:'Necromancer',802:'Huntress',803:'Mystic',804:'Trickster',805:'Sorcerer'};
 const counters = {shots: 'Shots fired', projectile_hits: 'Shots hit', kills: 'Kills', god_kills: 'God kills', cube_kills: 'Cube kills', oryx_kills: 'Oryx kills', tiles: 'Tiles uncovered', level_assists: 'Levels helped party gain', qualified_quests: 'Quests completed'};
 const flags = {inventory_potion_used: 'Drank a potion from inventory', ability_used: 'Used an ability', teleported: 'Teleported'};
-const dungeons = ['pirate_cave', 'spider_den', 'forbidden_jungle', 'snake_pit', 'sprite_world', 'undead_lair', 'abyss_of_demons', 'tomb_of_the_ancients', 'ocean_trench', 'manor_of_the_immortals'];
+// Order matches portals.png, cut from the 123.5.1 client's portal textures.
+const portals = {pirate_cave: 'Pirate Cave', spider_den: 'Spider Den', forbidden_jungle: 'Forbidden Jungle', snake_pit: 'Snake Pit', sprite_world: 'Sprite World', undead_lair: 'Undead Lair', abyss_of_demons: 'Abyss of Demons', tomb_of_the_ancients: 'Tomb of the Ancients', ocean_trench: 'Ocean Trench', manor_of_the_immortals: 'Manor of the Immortals'};
+const dungeons = Object.keys(portals);
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const keys = (object, expected) => object && typeof object === 'object' && !Array.isArray(object) && Object.keys(object).sort().join() === [...expected].sort().join();
 const text = (s, max) => typeof s === 'string' && s.length > 0 && s.length <= max;
@@ -89,7 +91,7 @@ export function renderCharacters(characters) {
     const fame = f === null ? '<p class="fame-note">Wearing a resurrection item: this character would not die.</p>'
       : `<table><thead><tr><th>Bonus</th><th>Description</th><th>Fame</th></tr></thead><tbody><tr><td>Base fame</td><td></td><td>${number(f.base)}</td></tr>${f.bonuses.map(b => `<tr><td>${escape(b.name)}</td><td>${escape(b.description)}</td><td>+${number(b.fame)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="2">Total if it died now</th><th>${number(f.total)}</th></tr></tfoot></table>`;
     const stats = [...Object.entries(counters).map(([k, label]) => [label, number(l[k])]), ...Object.entries(flags).map(([k, label]) => [label, l[k] ? 'Yes' : 'No']), ['Realm Portal dungeons completed', `${l.realm_exits.length} of ${dungeons.length}`]];
-    return `<section class="fame-card"><h2>${escape(c.name)}</h2><p>Level ${c.level} ${classes[c.class]}</p>${fame}<dl>${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${l.completeness === 'known_only' ? '<p class="fame-note">These counters started after this character was made.</p>' : ''}</section>`;
+    return `<section class="fame-card"><h2>${escape(c.name)}</h2><p>Level ${c.level} ${classes[c.class]}</p>${fame}<dl>${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p class="portals">${dungeons.map((d, i) => `<span class="${l.realm_exits.includes(d) ? 'done' : ''}" style="background-position:${-32 * i}px 0" title="${portals[d]}${l.realm_exits.includes(d) ? ' (completed)' : ' (not completed)'}"></span>`).join('')}</p>${l.completeness === 'known_only' ? '<p class="fame-note">These counters started after this character was made.</p>' : ''}</section>`;
   }).join('');
 }
 function start() {

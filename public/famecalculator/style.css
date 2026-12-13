@@ -12,3 +12,6 @@
 .fame-card dl { display: grid; grid-template-columns: max-content auto; gap: 2px 14px; margin: 10px 0 0; }
 .fame-card dd { margin: 0; }
 .fame-note { color: #cfbd93; }
+.portals { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.portals span { width: 32px; height: 32px; background: url('portals.png') 0 0 / 320px 32px; image-rendering: pixelated; filter: grayscale(1) opacity(.3); }
+.portals .done { filter: drop-shadow(0 0 2px #000); }
