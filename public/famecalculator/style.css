@@ -1,0 +1,14 @@
+#fame-form { display: grid; gap: 8px; max-width: 340px; margin: 18px 0; }
+#fame-form input { width: 100%; padding: 9px; font: inherit; border: 1px solid #555; background: #151515; color: #e2dfd2; }
+#fame-form input:focus-visible { outline: 2px solid #dfbd77; outline-offset: 2px; }
+#fame-form button { justify-self: start; margin-top: 6px; padding: 9px 13px; border: 1px solid #87744b; background: #282318; color: #f0cf83; }
+#fame-form button:disabled { cursor: wait; opacity: .6; }
+#status { white-space: pre-line; min-height: 3.2em; color: #cfbd93; }
+.fame-card { margin: 22px 0; padding: 12px 14px; border: 1px solid #3a3426; background: #121110; }
+.fame-card h2 { margin: 0; }
+.fame-card table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.fame-card td, .fame-card th { padding: 4px 6px; border-bottom: 1px solid #2a2620; text-align: left; vertical-align: top; }
+.fame-card td:last-child, .fame-card th:last-child { text-align: right; white-space: nowrap; }
+.fame-card dl { display: grid; grid-template-columns: max-content auto; gap: 2px 14px; margin: 10px 0 0; }
+.fame-card dd { margin: 0; }
+.fame-note { color: #cfbd93; }
