@@ -27,6 +27,15 @@ function validFame(f) {
     f.bonuses.every(b => keys(b, ['name', 'description', 'fame']) && text(b.name, 80) && text(b.description, 200) && count(b.fame)) &&
     f.bonuses.reduce((sum, b) => sum + b.fame, f.base) === f.total);
 }
+const validFire = f => f === null || (keys(f, ['weapon', 'shots_per_second']) && text(f.weapon, 80) && Number.isFinite(f.shots_per_second) && f.shots_per_second > 0);
+// Bonus rules from the server's death_awards.rs: hits*100 > shots*t and god_kills*100 > kills*t, both at level 20.
+const ratioBonuses = [['Accurate', 'projectile_hits', 'shots', 25], ['Sharpshooter', 'projectile_hits', 'shots', 50], ['Sniper', 'projectile_hits', 'shots', 75], ['Enemy of the Gods', 'god_kills', 'kills', 10], ['Slayer of the Gods', 'god_kills', 'kills', 50]];
+// Smallest N with (part+N)*100 > (whole+N)*percent; each extra success also adds to the whole.
+export const needed = (part, whole, percent) => {
+  const deficit = BigInt(whole) * BigInt(percent) - BigInt(part) * 100n;
+  return deficit < 0n ? 0n : deficit / BigInt(100 - percent) + 1n;
+};
+const duration = s => s < 60 ? `${Math.ceil(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
 async function readBounded(response, limit) {
   const length = response.headers.get('content-length');
   if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit)) {
@@ -71,9 +80,9 @@ export async function deathFame(email, password, fetchImpl = globalThis.OpenRotM
       throw new FameError(messages[response.status] ?? (response.status >= 500 ? 'The server could not calculate fame. Try again later.' : 'The request was rejected. Check your account details and try again.'));
     }
     if (response.status !== 200 || !keys(result, ['characters']) || !Array.isArray(result.characters) ||
-        !result.characters.every(c => keys(c, ['id', 'name', 'class', 'level', 'lifetime', 'death_fame']) && count(c.id) &&
+        !result.characters.every(c => keys(c, ['id', 'name', 'class', 'level', 'lifetime', 'fire', 'death_fame']) && count(c.id) &&
           text(c.name, 80) && Object.hasOwn(classes, c.class) && Number.isSafeInteger(c.level) && c.level >= 1 && c.level <= 20 &&
-          validLifetime(c.lifetime) && validFame(c.death_fame))) throw invalid();
+          validLifetime(c.lifetime) && validFire(c.fire) && validFame(c.death_fame))) throw invalid();
     return result.characters;
   } catch (error) {
     if (error instanceof FameError) throw error;
@@ -90,8 +99,14 @@ export function renderCharacters(characters) {
     const l = c.lifetime, f = c.death_fame;
     const fame = f === null ? '<p class="fame-note">Wearing a resurrection item: this character would not die.</p>'
       : `<table><thead><tr><th>Bonus</th><th>Description</th><th>Fame</th></tr></thead><tbody><tr><td>Base fame</td><td></td><td>${number(f.base)}</td></tr>${f.bonuses.map(b => `<tr><td>${escape(b.name)}</td><td>${escape(b.description)}</td><td>+${number(b.fame)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="2">Total if it died now</th><th>${number(f.total)}</th></tr></tfoot></table>`;
+    // Incomplete counters can never earn these bonuses, and a resurrection item means no death receipt.
+    const missing = f === null || l.completeness !== 'complete' ? [] : ratioBonuses.filter(([name]) => !f.bonuses.some(b => b.name === name)).map(([name, part, whole, percent]) => {
+      const n = needed(l[part], l[whole], percent), hits = part === 'projectile_hits';
+      const time = hits && n > 0n && c.fire !== null ? ` (about ${duration(Number(n) / c.fire.shots_per_second)} with ${escape(c.fire.weapon)})` : '';
+      return `<li>${name}: ${n > 0n ? `${number(n)} more ${hits ? 'hits' : 'god kills'}${time}` : 'ratio already enough'}${c.level < 20 ? '; also requires level 20' : ''}</li>`;
+    });
     const stats = [...Object.entries(counters).map(([k, label]) => [label, number(l[k])]), ...Object.entries(flags).map(([k, label]) => [label, l[k] ? 'Yes' : 'No']), ['Realm Portal dungeons completed', `${l.realm_exits.length} of ${dungeons.length}`]];
-    return `<section class="fame-card"><h2>${escape(c.name)}</h2><p>Level ${c.level} ${classes[c.class]}</p>${fame}<dl>${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p class="portals">${dungeons.map(d => `<span class="${l.realm_exits.includes(d) ? 'done' : ''}" title="${portals[d]}${l.realm_exits.includes(d) ? ' (completed)' : ' (not completed)'}"></span>`).join('')}</p>${l.completeness === 'known_only' ? '<p class="fame-note">These counters started after this character was made.</p>' : ''}</section>`;
+    return `<section class="fame-card"><h2>${escape(c.name)}</h2><p>Level ${c.level} ${classes[c.class]}</p>${fame}${missing.length ? `<h3>Missing bonuses</h3><ul class="missing">${missing.join('')}</ul>` : ''}<dl>${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p class="portals">${dungeons.map(d => `<span class="${l.realm_exits.includes(d) ? 'done' : ''}" title="${portals[d]}${l.realm_exits.includes(d) ? ' (completed)' : ' (not completed)'}"></span>`).join('')}</p>${l.completeness === 'known_only' ? '<p class="fame-note">These counters started after this character was made.</p>' : ''}</section>`;
   }).join('');
 }
 function start() {

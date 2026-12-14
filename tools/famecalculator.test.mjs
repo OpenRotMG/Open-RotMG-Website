@@ -2,11 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
-import {deathFame, renderCharacters} from '../public/famecalculator/app.js';
+import {deathFame, needed, renderCharacters} from '../public/famecalculator/app.js';
 
 const lifetime = {version: 1, completeness: 'complete', shots: 1200, projectile_hits: 700, kills: 340, god_kills: 50, cube_kills: 0, oryx_kills: 1, inventory_potion_used: true, ability_used: true, teleported: false, tiles: 1500000, level_assists: 12, qualified_quests: 80, realm_exits: ['pirate_cave', 'snake_pit']};
-const dying = {id: 7, name: 'Synthetic<b>', class: 782, level: 20, lifetime, death_fame: {base: 400, bonuses: [{name: 'Explorer', description: 'Uncovered more than 1,000,000 tiles', fame: 40}, {name: 'Accurate', description: 'Better than 25% accuracy (requires level 20)', fame: 44}], total: 484}};
-const resurrected = {...dying, id: 8, name: 'Saved', class: 797, level: 3, lifetime: {...lifetime, completeness: 'known_only'}, death_fame: null};
+const dying = {id: 7, name: 'Synthetic<b>', class: 782, level: 20, lifetime, fire: {weapon: 'Fire <Dagger>', shots_per_second: 2}, death_fame: {base: 400, bonuses: [{name: 'Explorer', description: 'Uncovered more than 1,000,000 tiles', fame: 40}, {name: 'Accurate', description: 'Better than 25% accuracy (requires level 20)', fame: 44}], total: 484}};
+const resurrected = {...dying, id: 8, name: 'Saved', class: 797, level: 3, lifetime: {...lifetime, completeness: 'known_only'}, fire: null, death_fame: null};
 const body = {characters: [dying, resurrected]};
 const headers = {'content-type': 'application/json', 'cache-control': 'no-store'};
 const response = (value = JSON.stringify(body), options = {}) => new Response(value, {headers, ...options});
@@ -41,6 +41,19 @@ test('death fame posts only credentials in a no-store request and renders cards,
   await assert.rejects(deathFame('', 'x', () => {throw Error('must not fetch');}), /Enter your registered/);
 });
 
+test('missing ratio bonuses need the smallest count that strictly beats the threshold', () => {
+  // 1500*100 = 2000*75 is not enough; one more hit is.
+  assert.equal(needed(700, 1200, 75), 801n);
+  assert.equal(needed(50, 340, 50), 241n);
+  assert.equal(needed(0, 0, 25), 1n);
+  assert.equal(needed(50, 340, 10), 0n);
+  const html = renderCharacters([dying, {...dying, level: 19, fire: null}]);
+  assert.match(html, /<h3>Missing bonuses<\/h3><ul class="missing"><li>Sharpshooter: ratio already enough<\/li><li>Sniper: 801 more hits \(about 7 min with Fire &lt;Dagger&gt;\)<\/li><li>Enemy of the Gods: ratio already enough<\/li><li>Slayer of the Gods: 241 more god kills<\/li><\/ul>/);
+  assert.match(html, /<li>Sniper: 801 more hits; also requires level 20<\/li>/);
+  assert.doesNotMatch(html, /<li>Accurate/);
+  assert.doesNotMatch(renderCharacters([resurrected, {...dying, lifetime: {...lifetime, completeness: 'known_only'}}]), /Missing bonuses/);
+});
+
 test('error statuses show static instructions, never server text', async () => {
   const secret = 'owner@example.test synthetic-password';
   for (const [status, expected] of [[401, /incorrect.*guest account/], [409, /Leave the game on every device/], [403, /openrotmg.org\/famecalculator/], [429, /Too many attempts/], [500, /Try again later/]]) {
@@ -57,6 +70,7 @@ test('any response shape mismatch is an explicit error, not a partial result', a
   const life = changes => character({lifetime: {...lifetime, ...changes}});
   const {kills, ...missingKills} = lifetime;
   for (const value of ['broken', 'null', '[]', '{}', '{"characters":{}}', JSON.stringify({...body, extra: 1}),
+    character({fire: undefined}), character({fire: {weapon: 'x'}}), character({fire: {weapon: '', shots_per_second: 1}}), character({fire: {weapon: 'x', shots_per_second: 0}}), character({fire: {weapon: 'x', shots_per_second: 1, extra: 1}}),
     character({class: 1}), character({level: 0}), character({level: 21}), character({name: ''}), character({id: -1}), character({extra: 1}),
     fame({total: 485}), fame({base: -1}), fame({bonuses: [{name: 'Explorer', description: 'x', fame: '40'}]}), fame({bonuses: [{name: 'Explorer', fame: 40}]}), character({death_fame: undefined}),
     life({version: 2}), life({completeness: 'partial'}), life({kills: 1.5}), life({teleported: 0}), life({realm_exits: ['moon']}), life({realm_exits: ['snake_pit', 'snake_pit']}), life({extra: 1}), character({lifetime: missingKills})]) {
