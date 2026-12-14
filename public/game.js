@@ -83,6 +83,8 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   if (!window.RufflePlayer) throw new Error('Pinned Ruffle runtime did not load.');
   const player = window.RufflePlayer.newest().createPlayer();
   document.querySelector('#game').append(player);
+  // Ruffle lets the page scroll whenever the movie skips a wheel event (e.g. just after a zone change), so the game area never scrolls the page.
+  player.addEventListener('wheel', event => event.preventDefault(), {passive: false});
   const socketEndpoint = OpenRotMGBackend.url('/game');
   socketEndpoint.protocol = socketEndpoint.protocol === 'https:' ? 'wss:' : 'ws:';
   player.addEventListener('loadeddata', () => {
