@@ -319,8 +319,8 @@ test('loading screen waits for movie data, not just runtime initialization', asy
   let options;
   const ready = new Promise(resolve => { finish = resolve; });
   const nodes = { '#game': { dataset: {mode: 'game', runtimeSizes: '{}'}, append() {} }, '#startup': { hidden: false }, '#load-error': {hidden: true} };
-  let loaded, poll;
-  const player = {addEventListener: (event, callback) => {assert.equal(event, 'loadeddata'); loaded = callback;}, ruffle: () => ({ load: config => { options = config; return ready; } }) };
+  let loaded, poll, wheel;
+  const player = {addEventListener: (event, callback, options) => {if (event === 'wheel') {wheel = {callback, options}; return;} assert.equal(event, 'loadeddata'); loaded = callback;}, ruffle: () => ({ load: config => { options = config; return ready; } }) };
   const boot = runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
     window: { OpenRotMGDiagnostics: {start: url => url.searchParams.set('diagnostics', 'test-session')}, RufflePlayer: { newest: () => ({ createPlayer: () => player }) } },
     document: { baseURI: 'https://example.test/', querySelector: selector => nodes[selector] }, URL, ...browserGlobals,
@@ -343,6 +343,9 @@ test('loading screen waits for movie data, not just runtime initialization', asy
   finish();
   await boot;
   assert.equal(nodes['#startup'].hidden, false);
+  let prevented = false;
+  wheel.callback({preventDefault: () => { prevented = true; }});
+  assert.ok(prevented && wheel.options.passive === false, 'the wheel over the game must not scroll the page');
   loaded();
   assert.equal(nodes['#startup'].hidden, true);
   assert.equal(nodes['#game'].dataset.loaded, 'true');
