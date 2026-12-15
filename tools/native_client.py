@@ -15,7 +15,7 @@ def read_u30(data, offset):
     raise ValueError('Invalid native client ABC integer')
 
 
-def with_native_endpoints(source, api, site):
+def with_native_endpoints(source, api, site, options=(b'AssembleeGameClientOptions', b'OpenRotMGOnlineOptions')):
     endpoint = urlsplit(api)
     if endpoint.scheme not in ('http', 'https') or not endpoint.netloc or endpoint.path not in ('', '/') or endpoint.query or endpoint.fragment or endpoint.username:
         raise ValueError('Native client requires an API origin')
@@ -25,7 +25,7 @@ def with_native_endpoints(source, api, site):
         b'realmofthemadgod.appspot.com': endpoint.netloc.encode(),
         b'/char': b'/native-char',
         b'RotMG': b'OpenRotMGOnline',
-        b'AssembleeGameClientOptions': b'OpenRotMGOnlineOptions',
+        options[0]: options[1],
         b'/gold/': (site.rstrip('/') + '/gold/').encode(),
     }
     counts = dict.fromkeys(replacements, 0)

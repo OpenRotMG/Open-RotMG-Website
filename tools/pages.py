@@ -77,14 +77,15 @@ def assemble():
         raise ValueError('Pages client/runtime differs from the deployed game')
     if expected.get('native_host') != urllib.parse.urlsplit(API).hostname:
         raise ValueError('Live native game transport must match the API host before publishing downloads')
-    desktop = build_downloads(dist / 'download', b'FWS' + swf[3:8] + body, API, os.environ['SITE_URL'])
+    easy_source = build_easy(b'FWS' + swf[3:8] + body)
+    desktop = build_downloads(dist / 'download', b'FWS' + swf[3:8] + body, easy_source, API, os.environ['SITE_URL'])
     if identity() != expected:
         raise ValueError('Backend changed during desktop download packaging')
     shutil.copytree(Path(os.environ['CLIENT_DIR']) / 'web/vendor', dist / 'vendor')
     shutil.copytree(Path(os.environ['SERVER_DIR']) / 'data/sfx', dist / 'sfx')
     mobile = with_mobile_camera(b'FWS' + swf[3:8] + body)
     (dist / 'client.swf').write_bytes(mobile)
-    easy = with_mobile_camera(build_easy(b'FWS' + swf[3:8] + body))
+    easy = with_mobile_camera(easy_source)
     (dist / 'easy.swf').write_bytes(easy)
     assets = {'/client.swf': hashlib.sha256(mobile).hexdigest(), '/easy.swf': hashlib.sha256(easy).hexdigest(),
               '/draw/native-texture-editor.swf': hashlib.sha256((dist / 'draw/native-texture-editor.swf').read_bytes()).hexdigest()}
@@ -97,7 +98,7 @@ def assemble():
             raise ValueError('Game page must have exactly one asset cache target: ' + str(page))
         html = html.replace('src="/game.js"', 'src="/game.js?v=' + script_version + '"')
         page.write_text(html.replace('id="game"', 'id="game" data-asset-hashes=\'' + json.dumps(assets, separators=(',', ':')) + '\''))
-    build.update(native_swf_sha256=desktop['swf_sha256'], server=expected['server'], client_source_swf_sha256=hashlib.sha256(swf).hexdigest(),
+    build.update(native_swf_sha256=desktop['swf_sha256'], native_easy_swf_sha256=desktop['easy_swf_sha256'], server=expected['server'], client_source_swf_sha256=hashlib.sha256(swf).hexdigest(),
                  client_swf_sha256=hashlib.sha256(mobile).hexdigest(), easy_swf_sha256=hashlib.sha256(easy).hexdigest())
     (dist / 'diagnostics-build.json').write_text(json.dumps(build))
     preview = dist / '2010/index.html'

@@ -46,7 +46,7 @@ class PagesTest(unittest.TestCase):
                          'SITE_URL': 'https://example.test/', 'GITHUB_OUTPUT': str(self.root / 'outputs'), 'EXPECTED_SERVER_REVISION': '', 'EXPECTED_CLIENT_REVISION': ''})
         env.start()
         self.addCleanup(env.stop)
-        self.desktop = self.patch(pages, 'build_downloads', return_value={'swf_sha256': 'e' * 64})
+        self.desktop = self.patch(pages, 'build_downloads', return_value={'swf_sha256': 'e' * 64, 'easy_swf_sha256': 'f' * 64})
         self.easy = self.patch(pages, 'build_easy', side_effect=lambda movie: movie)
 
     def patch(self, target, name, *args, **kwargs):
@@ -77,7 +77,8 @@ class PagesTest(unittest.TestCase):
         self.assertTrue((self.root / 'dist/sfx/test.mp3').is_file())
         build = json.loads((self.root / 'dist/diagnostics-build.json').read_text())
         self.assertEqual(build['native_swf_sha256'], 'e' * 64)
-        self.assertEqual(self.desktop.call_args.args[2:4], ('https://game.example.test', 'https://example.test/'))
+        self.assertEqual(self.desktop.call_args.args[3:5], ('https://game.example.test', 'https://example.test/'))
+        self.assertEqual(build['native_easy_swf_sha256'], 'f' * 64)
         self.assertEqual(build['client_swf_sha256'], hashlib.sha256(movie).hexdigest())
         self.assertEqual(build['client_source_swf_sha256'], hashlib.sha256(self.swf).hexdigest())
         self.assertEqual(build['easy_swf_sha256'], hashlib.sha256(movie).hexdigest())
