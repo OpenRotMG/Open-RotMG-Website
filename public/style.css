@@ -11,6 +11,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .game-page .site-footer { margin-top: 18px; border: 0; }
 .page-main { flex: 1; min-width: 0; }
 .alpha-warning { margin: 0; padding: 8px 12px; color: #f0c160; text-align: center; }
+.easy-tip { margin: 0 auto 8px; padding: 6px 12px; max-width: 800px; border: 1px solid #484238; color: #ddd9ca; text-align: center; }
+.easy-tip button { margin-left: 8px; border: 0; background: none; color: #ddd9ca; font: inherit; cursor: pointer; }
 #game { position: relative; width: 100%; max-width: 800px; margin: 0 auto; aspect-ratio: 4 / 3; background: #000; }
 ruffle-player { display: block; width: 100%; height: 100%; }
 #startup { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: .7rem; background: #0b0b0b; }
@@ -51,7 +53,7 @@ html:not(.mobile) #mobile-controls, html:not(.mobile) #aim-cursor { display: non
 #aim-cursor::before { width: 24px; height: 2px; left: -5px; top: 6px; }
 #aim-cursor::after { width: 2px; height: 24px; top: -5px; left: 6px; }
 .mobile, .mobile body { overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-.mobile .site-footer, .mobile .alpha-warning { display: none; }
+.mobile .site-footer, .mobile .alpha-warning, .mobile .easy-tip { display: none; }
 .mobile .page-main { position: fixed; inset: 0; display: grid; grid: "game game" auto "left right" 1fr "exit exit" auto / 1fr 1fr; place-items: end center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); --pad: min(44vw, 30dvh); }
 .mobile #game { grid-area: game; max-width: none; }
 .mobile #load-error { position: fixed; inset: 0 0 auto; z-index: 2; background: #000d; }
