@@ -41,5 +41,10 @@ class DownloadsTest(unittest.TestCase):
     def test_downloads_publish_the_native_swf(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            receipt = downloads.build_downloads(root, movie(), 'https://game.example.test', 'https://example.test')
+            easy = movie().replace(b'AssembleeGameClientOptions', b'OpenRotMGEasyClientOptions')
+            receipt = downloads.build_downloads(root, movie(), easy, 'https://game.example.test', 'https://example.test')
             self.assertEqual(receipt['swf_sha256'], hashlib.sha256((root / 'openrotmg.swf').read_bytes()).hexdigest())
+            published = (root / 'openrotmg-easy.swf').read_bytes()
+            self.assertEqual(receipt['easy_swf_sha256'], hashlib.sha256(published).hexdigest())
+            self.assertIn(b'OpenRotMGOnlineEasyOptions', published)
+            self.assertNotIn(b'127.0.0.1:8080', published)
