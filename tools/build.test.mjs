@@ -168,7 +168,7 @@ test('site builds with metadata, strict same-origin WSS and preserved reference 
   }
   assert.ok(home.includes('href="/#bug-report">Report bug</a>'));
   assert.equal(home.match(/Powered by Ruffle/g)?.length, 1);
-  assert.match(home, /<p class="alpha-warning" role="note">Open RotMG is in early alpha\. Saves will be reset before Beta release\.<\/p>\s*<p id="easy-tip" class="easy-tip" role="note" hidden>New here\? The <a href="\/easy\/">Easy Client<\/a>[^<]*<button type="button" aria-label="Dismiss">×<\/button><\/p>\s*<div id="game"/);
+  assert.match(home, /<p class="alpha-warning" role="note">Open RotMG is in early alpha\. Saves will be reset before Beta release\.<\/p>\s*<div id="game"/);
   assert.equal(home.match(/class="alpha-warning"/g)?.length, 1);
   assert.doesNotMatch(footer, /Powered by Ruffle/);
   assert.ok(about.includes('Open RotMG is an authentic recreation of Realm of the Mad God as it was in 2012.'));
@@ -226,9 +226,9 @@ test('site builds with metadata, strict same-origin WSS and preserved reference 
     const nav = html.match(/<nav aria-label="Project">(.*?)<\/nav>/s)[1];
     const rows = [...nav.matchAll(/<div>(.*?)<\/div>/sg)].map(match => match[1]);
     assert.equal(rows.length, 2);
-    assert.deepEqual([...rows[0].matchAll(/href="([^"]+)"/g)].map(match => match[1]), [site.pathname, `${site.pathname}about/`, `${site.pathname}hiscores/`]);
+    assert.deepEqual([...rows[0].matchAll(/href="([^"]+)"/g)].map(match => match[1]), [site.pathname, `${site.pathname}easy/`, `${site.pathname}about/`, `${site.pathname}hiscores/`]);
     assert.deepEqual([...rows[1].matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/#bug-report', '/#mobile-controls', 'https://discord.gg/EwZWNzzYwP']);
-    assert.deepEqual([...nav.matchAll(/<a[^>]*>(.*?)<\/a>/g)].map(match => match[1]), ['Game', 'About', 'Hiscores', 'Report bug', 'Mobile controls', 'Discord']);
+    assert.deepEqual([...nav.matchAll(/<a[^>]*>(.*?)<\/a>/g)].map(match => match[1]), ['Game', 'Easy client', 'About', 'Hiscores', 'Report bug', 'Mobile controls', 'Discord']);
     assert.equal((html.match(/class="site-signature"/g) ?? []).length, 1);
     assert.doesNotMatch(html, /site-header|site-nav|client-title\.png|Local design|Local concept/);
     assert.ok(html.includes('<footer class="site-footer">'));

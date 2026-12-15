@@ -96,11 +96,6 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   const movies = {game: '/client.swf?mobile-camera=4', easy: '/easy.swf', editor: '/draw/native-texture-editor.swf'};
   const mode = document.querySelector('#game').dataset.mode;
   if (!Object.hasOwn(movies, mode)) throw new Error(`Unknown client mode: ${mode}`);
-  const tip = document.querySelector('#easy-tip');
-  if (tip && localStorage.getItem('easyTipDismissed') === null) {
-    tip.hidden = false;
-    tip.querySelector('button').addEventListener('click', () => { tip.remove(); localStorage.setItem('easyTipDismissed', '1'); });
-  }
   const playable = mode !== 'editor';
   if (playable) OpenRotMGMobile.start(player);
   if (playable) void OpenRotMGBackend.fetch('/health', {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000)}).then(response => {
