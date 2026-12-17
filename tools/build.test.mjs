@@ -355,6 +355,23 @@ test('loading screen waits for movie data, not just runtime initialization', asy
   assert.match(nodes['#load-error'].textContent, /Game connection failed: Backend unavailable.*website and client are still available/);
 });
 
+test('Easy Client forwards mouse button changes while firing, not ordinary aim movement', async () => {
+  const events = [], listeners = {};
+  class HTMLCanvasElement { dispatchEvent(event) { events.push([event.type, event.button]); } }
+  class PointerEvent { constructor(type, event) { this.type = type; this.button = event.button; } }
+  const canvas = new HTMLCanvasElement();
+  const player = {addEventListener(type, handler) { listeners[type] = handler; }, ruffle: () => ({load() {}})};
+  const game = {dataset: {mode: 'easy', runtimeSizes: '{}'}, append() {}};
+  await runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
+    window: {OpenRotMGDiagnostics: {start() {}}, RufflePlayer: {newest: () => ({createPlayer: () => player})}},
+    document: {baseURI: 'https://example.test/', querySelector: () => game}, URL, ...browserGlobals, HTMLCanvasElement, PointerEvent
+  });
+  for (const [button, buttons] of [[2, 3], [-1, 3], [2, 1], [2, 3], [0, 2]]) {
+    listeners.pointermove({button, buttons, pointerType: 'mouse', isTrusted: true, composedPath: () => [canvas]});
+  }
+  assert.deepEqual(events, [['pointerdown', 2], ['pointerup', 2], ['pointerdown', 2], ['pointerup', 0]]);
+});
+
 test('startup progress counts streamed runtime and movie bytes without touching other requests', async () => {
   const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: '{"engine.wasm":8}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {}, '#startup progress': {}, '#startup button': {hidden: true, addEventListener() {}}, '#load-error': {hidden: true}};
   const served = {'https://example.test/vendor/engine.wasm': [8, {'content-encoding': 'gzip', 'content-length': '3'}], 'https://example.test/client.swf?mobile-camera=4': [4, {'content-length': '4'}], 'https://example.test/vendor/other.wasm': [2, {}], 'https://example.test/sfx/a.mp3': [1, {}]};

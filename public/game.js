@@ -96,6 +96,14 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   const movies = {game: '/client.swf?mobile-camera=4', easy: '/easy.swf', editor: '/draw/native-texture-editor.swf'};
   const mode = document.querySelector('#game').dataset.mode;
   if (!Object.hasOwn(movies, mode)) throw new Error(`Unknown client mode: ${mode}`);
+  // Browsers report a second mouse button as pointermove, but Ruffle needs down/up to cast while firing.
+  if (mode === 'easy') player.addEventListener('pointermove', event => {
+    if (!event.isTrusted || event.pointerType !== 'mouse' || (event.button !== 0 && event.button !== 2)) return;
+    const canvas = event.composedPath()[0];
+    if (!(canvas instanceof HTMLCanvasElement)) return;
+    const pressed = event.buttons & (event.button === 2 ? 2 : 1);
+    canvas.dispatchEvent(new PointerEvent(pressed ? 'pointerdown' : 'pointerup', event));
+  });
   const playable = mode !== 'editor';
   if (playable) OpenRotMGMobile.start(player);
   if (playable) void OpenRotMGBackend.fetch('/health', {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000)}).then(response => {
