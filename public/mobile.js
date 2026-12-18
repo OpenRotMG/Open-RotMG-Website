@@ -257,5 +257,7 @@ window.OpenRotMGMobile = {
       if (document.fullscreenEnabled) void root.requestFullscreen({navigationUI: 'hide'}).catch(error => console.error('Fullscreen request failed', error));
     });
     if (location.hash === '#mobile-controls') enter();
+    // The Easy Client takes right-clicks, which hides Ruffle's own "Enter fullscreen" menu.
+    document.querySelector('a[href="/#fullscreen"]').addEventListener('click', event => { event.preventDefault(); player.enterFullscreen(); });
   }
 };

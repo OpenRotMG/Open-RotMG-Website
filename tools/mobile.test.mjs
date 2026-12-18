@@ -14,7 +14,7 @@ function fixture(hash = '') {
     },
     setAttribute(name, value) {this.attributes[name] = value;},
     setPointerCapture(id) {this.capture = id;}, hasPointerCapture(id) {return this.capture === id;}, releasePointerCapture() {delete this.capture;}, getBoundingClientRect: () => box});
-  const nodes = {'#load-error': {...element(), hidden: true}, '#aim-cursor': {...element(), hidden: true}, '#mobile-keyboard': element(), '#mobile-chat': element(), '#mobile-zoom-in': element(), '#mobile-zoom-out': element(), '#mobile-camera': element(), '#move-stick': element(), '#aim-pad': element({left: 200, top: 0, width: 100, height: 100}), '#mobile-exit': element(), 'a[href="/#mobile-controls"]': element(), 'meta[name="viewport"]': {content: 'width=device-width, initial-scale=1'}};
+  const nodes = {'#load-error': {...element(), hidden: true}, '#aim-cursor': {...element(), hidden: true}, '#mobile-keyboard': element(), '#mobile-chat': element(), '#mobile-zoom-in': element(), '#mobile-zoom-out': element(), '#mobile-camera': element(), '#move-stick': element(), '#aim-pad': element({left: 200, top: 0, width: 100, height: 100}), '#mobile-exit': element(), 'a[href="/#mobile-controls"]': element(), 'a[href="/#fullscreen"]': element(), 'meta[name="viewport"]': {content: 'width=device-width, initial-scale=1'}};
   const buttons = [Object.assign(element(), {dataset: {code: 'Insert'}}), Object.assign(element(), {dataset: {code: 'Space'}})];
   const sent = [], timers = new Map(), events = element();
   let now = 0, sequence = 0;
@@ -30,7 +30,7 @@ function fixture(hash = '') {
     querySelector: selector => { assert(selector in nodes, selector); return nodes[selector]; }, querySelectorAll: () => buttons};
   document.documentElement.classList.remove = document.documentElement.classList.delete;
   document.documentElement.classList.contains = document.documentElement.classList.has;
-  const player = {...element({left: 0, top: 0, width: 400, height: 300}), focus: () => focused++, shadowRoot, ruffle: () => api, dispatchEvent(event) {
+  const player = {...element({left: 0, top: 0, width: 400, height: 300}), fullscreens: 0, enterFullscreen() {this.fullscreens++;}, focus: () => focused++, shadowRoot, ruffle: () => api, dispatchEvent(event) {
     sent.push(event);
     if (event.type !== 'keydown') return;
     if (event.code === 'F13') {saved ??= settings; settings = [false, true, settings[2], settings[3]]; api.traceObserver?.('openrotmg.camera:on');}
@@ -304,4 +304,12 @@ test('footer and shared links enter mobile mode, and exit restores the page', ()
   assert(!f.root.classList.has('mobile'));
   assert.equal(f['meta[name="viewport"]'].content, 'width=device-width, initial-scale=1');
   assert(fixture('#mobile-controls').root.classList.has('mobile'));
+});
+
+test('the footer Fullscreen link fullscreens the player without leaving the page', () => {
+  const f = fixture();
+  let prevented = false;
+  f['a[href="/#fullscreen"]'].fire('click', {preventDefault() { prevented = true; }});
+  assert.equal(f.player.fullscreens, 1);
+  assert(prevented);
 });
