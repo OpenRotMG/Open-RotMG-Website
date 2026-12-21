@@ -1,4 +1,5 @@
 import io
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -162,6 +163,20 @@ class WebsiteDeploy(unittest.TestCase):
         self.assertEqual(deploy.files(Path(status['previous_site'])), self.before)
         self.assertEqual((self.live / 'index.html').stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.helper.read_bytes(), (Path(deploy.__file__).parent / 'deploy.py').read_bytes())
+
+    def test_success_keeps_three_previous_deployed_recoveries_and_every_failed_one(self):
+        deploy.STATE.mkdir()
+        old = []
+        for index, state in enumerate(['deployed'] * 5 + ['staging']):
+            recovery = deploy.STATE / f'{index}-old'
+            recovery.mkdir()
+            (recovery / 'receipt.json').write_text(json.dumps({'state': state}))
+            os.utime(recovery, (index, index))
+            old.append(recovery)
+        with patch.object(deploy, 'current_main'), patch.object(deploy, 'verify_public'):
+            self.publish()
+        current = Path(json.loads((deploy.STATE / 'status.json').read_text())['recovery'])
+        self.assertEqual({d for d in deploy.STATE.iterdir() if d.is_dir()}, {*old[2:], current})
 
     def updater(self):
         (self.root / 'backup.lock').touch()
