@@ -217,6 +217,15 @@ def install_helper(helper):
     return True
 
 
+def prune_recoveries(keep=3):
+    # Each recovery holds full site/client/DB-shadow copies (~750 MB); failed ones stay for review.
+    deployed = sorted((d for d in STATE.iterdir() if (d / 'receipt.json').is_file()
+                       and json.loads((d / 'receipt.json').read_text())['state'] == 'deployed'),
+                      key=lambda d: d.stat().st_mtime)
+    for old in deployed[:-keep]:
+        shutil.rmtree(old)
+
+
 def deploy(revision, client_revision, raw):
     site, client, helper = payload(raw, revision, client_revision)
     current_main(revision, client_revision)
@@ -251,6 +260,7 @@ def deploy(revision, client_revision, raw):
         verify_public(manifest | public_client)
         status.update(state='deployed', files=len(manifest), client_files=len(client))
         install_helper(helper)
+        prune_recoveries()
     except Exception as error:
         status['error'] = str(error)
         raise
