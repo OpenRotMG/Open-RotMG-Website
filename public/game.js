@@ -1,4 +1,13 @@
-let failed = false;
+let failed = false, reported = false, accountRequested = false;
+function reportLoad(stage, detail) {
+  if (reported || document.querySelector('#game').dataset.mode === 'editor') return;
+  reported = true;
+  // Query strings can carry browser session IDs; the server rejects control characters.
+  const body = JSON.stringify({stage, detail: detail.replace(/\?\S*/g, '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').slice(0, 300)});
+  void Promise.resolve().then(() => OpenRotMGBackend.fetch('/api/client-load', {method: 'POST', headers: {'content-type': 'application/json'}, body, keepalive: true, redirect: 'error'})).then(response => {
+    if (!response.ok) console.error('Client load report rejected', response.status);
+  }).catch(error => console.error('Client load report failed', error));
+}
 // Ruffle's own failure screen blames the site; a dropped connection only needs a retry.
 function showFailure(detail, error) {
   if (failed) return;
@@ -11,6 +20,7 @@ function showFailure(detail, error) {
   const retry = document.querySelector('#startup button');
   retry.hidden = false;
   retry.addEventListener('click', () => location.reload());
+  reportLoad('failed', detail);
   const notice = document.querySelector('#load-error');
   notice.textContent = detail;
   notice.hidden = false;
@@ -24,6 +34,7 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   const send = window.fetch;
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, document.baseURI);
+    accountRequested ||= url.pathname.endsWith('/legacy-api/char/list');
     const runtime = url.origin === vendor.origin && url.pathname.startsWith(vendor.pathname) && url.pathname.endsWith('.wasm');
     if (!runtime && url.href !== movie.href) return send(input, init);
     const interrupted = error => {
@@ -87,15 +98,21 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   player.addEventListener('wheel', event => event.preventDefault(), {passive: false});
   const socketEndpoint = OpenRotMGBackend.url('/game');
   socketEndpoint.protocol = socketEndpoint.protocol === 'https:' ? 'wss:' : 'ws:';
-  player.addEventListener('loadeddata', () => {
-    document.querySelector('#game').dataset.loaded = 'true';
-    document.querySelector('#startup').hidden = true;
-  }, {once: true});
   window.OpenRotMGDiagnostics.start(socketEndpoint, player);
   // Pages may still have the pre-controls movie cached under its old URL.
   const movies = {game: '/client.swf?mobile-camera=4', easy: '/easy.swf', editor: '/draw/native-texture-editor.swf'};
   const mode = document.querySelector('#game').dataset.mode;
   if (!Object.hasOwn(movies, mode)) throw new Error(`Unknown client mode: ${mode}`);
+  // Background tabs throttle timers and loading, so only an always-visible page proves a stall.
+  let hidden = document.hidden, loaded = false;
+  addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
+  setTimeout(() => { if (!loaded && !hidden) reportLoad('stuck', 'Movie data not loaded after 120 s'); }, 120000);
+  player.addEventListener('loadeddata', () => {
+    loaded = true;
+    document.querySelector('#game').dataset.loaded = 'true';
+    document.querySelector('#startup').hidden = true;
+    setTimeout(() => { if (!accountRequested && !hidden) reportLoad('no_account_request', 'No /legacy-api/char/list request 60 s after movie loaded'); }, 60000);
+  }, {once: true});
   // Browsers report a second mouse button as pointermove, but Ruffle needs down/up to cast while firing.
   if (mode === 'easy') player.addEventListener('pointermove', event => {
     if (!event.isTrusted || event.pointerType !== 'mouse' || (event.button !== 0 && event.button !== 2)) return;

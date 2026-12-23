@@ -22,7 +22,7 @@ function fixture() {
       caches: {open: async name => {assert.equal(name, 'openrotmg-game-assets-v1'); return cache;}},
       document: {baseURI: origin + '/', querySelector: key => nodes[key]}, console: {error() {}},
       OpenRotMGBackend: {url: path => new URL(path, origin), fetch: async () => ({ok: true})},
-      OpenRotMGDiagnostics: {start() {}}, OpenRotMGMobile: {start() {}}, setInterval() {}, clearInterval() {}, addEventListener() {},
+      OpenRotMGDiagnostics: {start() {}}, OpenRotMGMobile: {start() {}}, setInterval() {}, setTimeout() {}, clearInterval() {}, addEventListener() {},
       fetch: async (url, options) => {
         requests.push(url);
         const path = new URL(url).pathname;
