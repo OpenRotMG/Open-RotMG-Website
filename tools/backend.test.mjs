@@ -22,7 +22,7 @@ test('an offline game API does not prevent the independent static client from lo
   const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: '{}'}, append() {}}, '#startup': {}, '#load-error': {hidden: true}};
   const context = {URL, AbortSignal, crypto: {getRandomValues: bytes => bytes.fill(1)},
     document: {baseURI: 'https://example.test/', querySelector: key => key.startsWith('meta[') ? {content: 'https://game.example.test'} : nodes[key]},
-    fetch: async () => {throw Error('offline');}, console: {error() {}}, setInterval() {}, clearInterval() {}, addEventListener() {},
+    fetch: async () => {throw Error('offline');}, console: {error() {}}, setInterval() {}, setTimeout() {}, clearInterval() {}, addEventListener() {},
     OpenRotMGDiagnostics: {start() {}}, OpenRotMGMobile: {start() {}}, RufflePlayer: {newest: () => ({createPlayer: () => ({addEventListener() {}, ruffle: () => ({load: async config => {movie = config;}})})})}};
   context.window = context;
   runInNewContext(backend, context);
