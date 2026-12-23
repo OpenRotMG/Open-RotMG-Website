@@ -469,15 +469,15 @@ test('startup failure shows an error instead of leaving the branding stuck', asy
 
 async function bootWithFakeTimers(t, {hidden = false} = {}) {
   t.mock.timers.enable({apis: ['setTimeout']});
-  const reports = [], listeners = {}, player = {listeners};
-  const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}};
+  const reports = [], details = [], listeners = {}, player = {listeners};
+  const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {textContent: 'Downloading game engine: 3.1 of 12.0 MB'}};
   const document = {hidden, baseURI: 'https://example.test/', querySelector: selector => nodes[selector]};
   const window = {OpenRotMGDiagnostics: {start() {}}, fetch: async () => ({ok: true}), RufflePlayer: {newest: () => ({createPlayer: () => ({addEventListener: (type, handler) => { player[type] = handler; }, ruffle: () => ({load: async () => {}})})})}};
   await runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
     window, document, URL, ...browserGlobals, setTimeout: (...args) => setTimeout(...args), addEventListener: (type, handler) => { listeners[type] = handler; },
-    OpenRotMGBackend: {...browserGlobals.OpenRotMGBackend, fetch: async (path, init) => { if (path === '/api/client-load') reports.push(JSON.parse(init.body).stage); return {ok: true}; }}
+    OpenRotMGBackend: {...browserGlobals.OpenRotMGBackend, fetch: async (path, init) => { if (path === '/api/client-load') { const {stage, detail} = JSON.parse(init.body); reports.push(stage); details.push(detail); } return {ok: true}; }}
   });
-  return {reports, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
+  return {reports, details, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
 }
 
 test('healthy load reports nothing', async t => {
@@ -508,6 +508,7 @@ test('movie data missing after 120 visible seconds reports stuck once', async t 
   page.player.loadeddata();
   await page.wait(60000);
   assert.deepEqual(page.reports, ['stuck']);
+  assert.deepEqual(page.details, ['Not loaded after 120 s: Downloading game engine: 3.1 of 12.0 MB']);
 });
 
 test('loaded movie without a character list request reports no_account_request', async t => {

@@ -106,7 +106,7 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   // Background tabs throttle timers and loading, so only an always-visible page proves a stall.
   let hidden = document.hidden, loaded = false;
   addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
-  setTimeout(() => { if (!loaded && !hidden) reportLoad('stuck', 'Movie data not loaded after 120 s'); }, 120000);
+  setTimeout(() => { if (!loaded && !hidden) reportLoad('stuck', `Not loaded after 120 s: ${document.querySelector('#startup span').textContent}`); }, 120000);
   player.addEventListener('loadeddata', () => {
     loaded = true;
     document.querySelector('#game').dataset.loaded = 'true';
