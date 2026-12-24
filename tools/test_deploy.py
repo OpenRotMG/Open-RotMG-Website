@@ -164,19 +164,23 @@ class WebsiteDeploy(unittest.TestCase):
         self.assertEqual((self.live / 'index.html').stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.helper.read_bytes(), (Path(deploy.__file__).parent / 'deploy.py').read_bytes())
 
-    def test_success_keeps_three_previous_deployed_recoveries_and_every_failed_one(self):
+    def test_success_keeps_three_previous_deployed_recoveries_every_failed_one_and_foreign_receipts(self):
         deploy.STATE.mkdir()
         old = []
         for index, state in enumerate(['deployed'] * 5 + ['staging']):
-            recovery = deploy.STATE / f'{index}-old'
+            recovery = deploy.STATE / f'{index:040x}-old'
             recovery.mkdir()
             (recovery / 'receipt.json').write_text(json.dumps({'state': state}))
             os.utime(recovery, (index, index))
             old.append(recovery)
+        foreign = deploy.STATE / 'unfurls-fa78ee0e8698-868tnpvb'
+        foreign.mkdir()
+        (foreign / 'receipt.json').write_text(json.dumps({'revision': 'fa78ee0e8698'}))
+        os.utime(foreign, (0, 0))
         with patch.object(deploy, 'current_main'), patch.object(deploy, 'verify_public'):
             self.publish()
         current = Path(json.loads((deploy.STATE / 'status.json').read_text())['recovery'])
-        self.assertEqual({d for d in deploy.STATE.iterdir() if d.is_dir()}, {*old[2:], current})
+        self.assertEqual({d for d in deploy.STATE.iterdir() if d.is_dir()}, {*old[2:], foreign, current})
 
     def updater(self):
         (self.root / 'backup.lock').touch()
