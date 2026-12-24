@@ -219,7 +219,8 @@ def install_helper(helper):
 
 def prune_recoveries(keep=3):
     # Each recovery holds full site/client/DB-shadow copies (~750 MB); failed ones stay for review.
-    deployed = sorted((d for d in STATE.iterdir() if (d / 'receipt.json').is_file()
+    # Other tools keep receipts in STATE too (unfurls-*); only this helper's <revision>-<suffix> directories are its recoveries.
+    deployed = sorted((d for d in STATE.iterdir() if re.fullmatch('[0-9a-f]{40}-.+', d.name) and (d / 'receipt.json').is_file()
                        and json.loads((d / 'receipt.json').read_text())['state'] == 'deployed'),
                       key=lambda d: d.stat().st_mtime)
     for old in deployed[:-keep]:
