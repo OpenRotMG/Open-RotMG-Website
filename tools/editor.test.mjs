@@ -33,7 +33,7 @@ test('unknown or absent mode fails visibly without loading arbitrary content', a
     let loads = 0;
     const nodes = {'#game': {dataset: {mode, runtimeSizes: '{}'}, append() {}}, '#startup': {}, '#startup span': {}, '#startup progress': {}, '#startup button': {hidden: true, addEventListener() {}}, '#load-error': {hidden: true}};
     const player = {addEventListener() {}, ruffle: () => ({load: async () => {loads++;}})};
-    await runInNewContext(script, {window: {RufflePlayer: {newest: () => ({createPlayer: () => player})}, OpenRotMGDiagnostics: {start() {}}},
+    await runInNewContext(script, {navigator: {userAgent: 'Test browser'}, window: {RufflePlayer: {newest: () => ({createPlayer: () => player})}, OpenRotMGDiagnostics: {start() {}}},
       document: {baseURI: 'https://example.test/draw/', querySelector: key => nodes[key]}, URL,
       OpenRotMGBackend: {url: path => new URL(path, 'https://game.example.test')}, console: {error() {}}});
     assert.equal(loads, 0);

@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { validateEvidence, referenceClient, referenceSha256 } from '../public/restoration/catalogue.js';
 
 const browserTab = 'a'.repeat(64);
-const browserGlobals = {OpenRotMGBackend: {url: path => new URL(path, 'https://game.example.test'), fetch: async () => ({ok: true})}, fetch: async () => {throw new Error('Linking must not gate game startup');}, crypto: {getRandomValues: bytes => {bytes.fill(0xaa);return bytes;}}, AbortSignal, setInterval: () => 1, setTimeout: () => 1, clearInterval() {}, addEventListener() {}, OpenRotMGMobile: {start() {}}};
+const browserGlobals = {navigator: {userAgent: 'Test browser'}, OpenRotMGBackend: {url: path => new URL(path, 'https://game.example.test'), fetch: async () => ({ok: true})}, fetch: async () => {throw new Error('Linking must not gate game startup');}, crypto: {getRandomValues: bytes => {bytes.fill(0xaa);return bytes;}}, AbortSignal, setInterval: () => 1, setTimeout: () => 1, clearInterval() {}, addEventListener() {}, OpenRotMGMobile: {start() {}}};
 const root = fileURLToPath(new URL('../', import.meta.url));
 const build = overrides => spawnSync(process.execPath, ['tools/build.mjs'], {
   cwd: root, env: { ...process.env, ...overrides }, encoding: 'utf8'
@@ -453,11 +453,12 @@ test('startup failure shows an error instead of leaving the branding stuck', asy
   const reports = [];
   await runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
     window: {}, document: { querySelector: selector => nodes[selector] },
+    navigator: browserGlobals.navigator,
     console: { error: (...args) => errors.push(args) },
     OpenRotMGBackend: {fetch: async (path, init) => { reports.push([path, init.keepalive, JSON.parse(init.body)]); return {ok: true}; }}
   });
   await new Promise(setImmediate);
-  assert.deepEqual(reports, [['/api/client-load', true, {stage: 'failed', detail: 'Client failed to load: Pinned Ruffle runtime did not load.'}]]);
+  assert.deepEqual(reports, [['/api/client-load', true, {stage: 'failed', detail: 'Client failed to load: Pinned Ruffle runtime did not load. [Test browser]'}]]);
   assert.equal(nodes['#startup'].hidden, false);
   assert.match(nodes['#startup span'].textContent, /could not finish loading.*try again/);
   assert.equal(nodes['#startup progress'].hidden, true);
@@ -508,7 +509,7 @@ test('movie data missing after 120 visible seconds reports stuck once', async t 
   page.player.loadeddata();
   await page.wait(60000);
   assert.deepEqual(page.reports, ['stuck']);
-  assert.deepEqual(page.details, ['Not loaded after 120 s: Downloading game engine: 3.1 of 12.0 MB']);
+  assert.deepEqual(page.details, ['Not loaded after 120 s: Downloading game engine: 3.1 of 12.0 MB [Test browser]']);
 });
 
 test('loaded movie without a character list request reports no_account_request', async t => {

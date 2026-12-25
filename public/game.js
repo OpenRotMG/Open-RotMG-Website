@@ -3,7 +3,7 @@ function reportLoad(stage, detail) {
   if (reported || document.querySelector('#game').dataset.mode === 'editor') return;
   reported = true;
   // Query strings can carry browser session IDs; the server rejects control characters.
-  const body = JSON.stringify({stage, detail: detail.replace(/\?\S*/g, '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').slice(0, 300)});
+  const body = JSON.stringify({stage, detail: `${detail} [${navigator.userAgent}]`.replace(/\?\S*/g, '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').slice(0, 300)});
   void Promise.resolve().then(() => OpenRotMGBackend.fetch('/api/client-load', {method: 'POST', headers: {'content-type': 'application/json'}, body, keepalive: true, redirect: 'error'})).then(response => {
     if (!response.ok) console.error('Client load report rejected', response.status);
   }).catch(error => console.error('Client load report failed', error));
