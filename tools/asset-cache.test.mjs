@@ -18,7 +18,7 @@ function fixture() {
   async function boot(movie = 'movie one', engine = 'engine one', failure) {
     const hashes = {'/client.swf': hash(movie), '/vendor/engine.wasm': hash(engine)};
     const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: JSON.stringify({'engine.wasm': engine.length}), assetHashes: JSON.stringify(hashes)}, append() {}}, '#startup': {}, '#startup span': {}, '#startup progress': {}, '#startup button': {addEventListener() {}}, '#load-error': {hidden: true}};
-    const context = {URL, Response, ReadableStream, btoa, AbortSignal, crypto: {getRandomValues: bytes => bytes.fill(1)},
+    const context = {navigator: {userAgent: 'Test browser'}, URL, Response, ReadableStream, btoa, AbortSignal, crypto: {getRandomValues: bytes => bytes.fill(1)},
       caches: {open: async name => {assert.equal(name, 'openrotmg-game-assets-v1'); return cache;}},
       document: {baseURI: origin + '/', querySelector: key => nodes[key]}, console: {error() {}},
       OpenRotMGBackend: {url: path => new URL(path, origin), fetch: async () => ({ok: true})},
