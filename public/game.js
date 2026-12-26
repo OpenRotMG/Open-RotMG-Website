@@ -9,10 +9,10 @@ function reportLoad(stage, detail) {
   }).catch(error => console.error('Client load report failed', error));
 }
 // Ruffle's own failure screen blames the site; a dropped connection only needs a retry.
-function showFailure(detail, ...errors) {
+function showFailure(detail, error) {
   if (failed) return;
   failed = true;
-  console.error(detail, ...errors);
+  console.error(detail, error);
   document.querySelector('#game').dataset.failed = 'true';
   document.querySelector('#startup').hidden = false;
   document.querySelector('#startup span').textContent = 'The game could not finish loading. Check your connection and try again.';
@@ -32,16 +32,33 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes, characterLis
   const label = document.querySelector('#startup span');
   const vendor = new URL('/vendor/', document.baseURI);
   const send = window.fetch;
+  // The movie retries by itself. A terminal error screen would hide a successful retry.
+  const warning = 'Could not load your characters. Check your connection and reload the page if this continues.';
+  let accountFailure;
+  function warnAccount(reason) {
+    if (accountFailure) return;
+    accountFailure = reason;
+    setTimeout(() => {
+      if (!characterList || failed) return;
+      const notice = document.querySelector('#load-error');
+      notice.textContent = warning;
+      notice.hidden = false;
+      reportLoad('failed', `Character list request failed: ${accountFailure}`);
+    }, 10000);
+  }
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, document.baseURI);
-    if (!accountRequested && characterList && url.origin === characterList.origin && url.pathname === characterList.pathname) {
+    if (characterList && url.origin === characterList.origin && url.pathname === characterList.pathname) {
       accountRequested = true;
       const response = await send(input, init).catch(error => {
-        // Fetch errors can include the browser session query.
-        showFailure('Character list request failed: network error');
+        warnAccount('network error');
         throw error;
       });
-      if (!response.ok) showFailure(`Character list request failed: HTTP ${response.status}`);
+      if (response.ok) {
+        characterList = null;
+        const notice = document.querySelector('#load-error');
+        if (notice?.textContent === warning) notice.hidden = true;
+      } else warnAccount(`HTTP ${response.status}`);
       return response;
     }
     const runtime = url.origin === vendor.origin && url.pathname.startsWith(vendor.pathname) && url.pathname.endsWith('.wasm');

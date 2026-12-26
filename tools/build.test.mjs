@@ -470,49 +470,56 @@ test('startup failure shows an error instead of leaving the branding stuck', asy
 
 async function bootWithFakeTimers(t, {hidden = false, mode = 'game', fetch = async () => ({ok: true})} = {}) {
   t.mock.timers.enable({apis: ['setTimeout']});
-  const reports = [], details = [], errors = [], listeners = {}, player = {listeners}, reload = t.mock.fn();
-  const nodes = {'#game': {dataset: {mode, runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {textContent: 'Downloading game engine: 3.1 of 12.0 MB'},
-    '#startup progress': {}, '#startup button': {hidden: true, addEventListener(type, handler) { this[type] = handler; }}, '#load-error': {hidden: true}};
+  const reports = [], details = [], listeners = {}, player = {listeners};
+  const nodes = {'#game': {dataset: {mode, runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {textContent: 'Downloading game engine: 3.1 of 12.0 MB'}, '#load-error': {hidden: true}};
   const document = {hidden, baseURI: 'https://example.test/', querySelector: selector => nodes[selector]};
   const window = {OpenRotMGDiagnostics: {start() {}}, fetch, RufflePlayer: {newest: () => ({createPlayer: () => ({addEventListener: (type, handler) => { player[type] = handler; }, ruffle: () => ({load: async () => {}})})})}};
   await runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
-    window, document, URL, ...browserGlobals, location: {reload}, console: {error: (...args) => errors.push(args.join(' '))},
+    window, document, URL, ...browserGlobals,
     setTimeout: (...args) => setTimeout(...args), addEventListener: (type, handler) => { listeners[type] = handler; },
     OpenRotMGBackend: {...browserGlobals.OpenRotMGBackend, fetch: async (path, init) => { if (path === '/api/client-load') { const {stage, detail} = JSON.parse(init.body); reports.push(stage); details.push(detail); } return {ok: true}; }}
   });
-  return {reports, details, errors, nodes, reload, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
+  return {reports, details, nodes, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
 }
 
 const characterList = `https://game.example.test/legacy-api/char/list?browser=${browserTab}`;
-test('initial character list network failure shows a manual retry without exposing the query', async t => {
+test('a persistent character list failure offers reload without hiding a later recovery', async t => {
   const offline = new TypeError(`Failed to fetch ${characterList}`);
   const fetch = t.mock.fn(async () => { throw offline; });
   const page = await bootWithFakeTimers(t, {fetch});
+  const notice = page.nodes['#load-error'];
   page.player.loadeddata();
   await assert.rejects(page.window.fetch(new Request(characterList)), error => error === offline);
-  await page.wait(180000);
+  await page.wait(10000);
   assert.deepEqual(page.reports, ['failed']);
   assert.match(page.details[0], /character list.*network error/i);
-  assert.doesNotMatch([...page.details, ...page.errors, page.nodes['#load-error'].textContent].join(' '), /browser=/);
-  assert.equal(page.nodes['#startup'].hidden, false);
-  assert.equal(page.nodes['#startup button'].hidden, false);
+  assert.doesNotMatch(page.details[0] + notice.textContent, /browser=/);
+  assert.match(notice.textContent, /reload/i);
+  assert.equal(notice.hidden, false);
+  assert.equal(page.nodes['#startup'].hidden, true);
   assert.equal(fetch.mock.callCount(), 1);
-  assert.equal(page.reload.mock.callCount(), 0);
-  page.nodes['#startup button'].click();
-  assert.equal(page.reload.mock.callCount(), 1);
+  fetch.mock.mockImplementation(async () => ({ok: true}));
+  await page.window.fetch(characterList);
+  assert.equal(notice.hidden, true);
 });
 
-test('late loadeddata does not hide an initial character list HTTP failure in Easy Client', async t => {
-  const unavailable = new Response('Unavailable', {status: 503});
-  const page = await bootWithFakeTimers(t, {mode: 'easy', fetch: async () => unavailable});
-  assert.equal(await page.window.fetch(characterList), unavailable);
-  page.player.loadeddata();
-  await page.wait(180000);
-  assert.deepEqual(page.reports, ['failed']);
-  assert.equal(page.nodes['#load-error'].textContent, 'Character list request failed: HTTP 503');
-  assert.equal(page.nodes['#startup'].hidden, false);
-  assert.equal(page.nodes['#startup button'].hidden, false);
-});
+for (const wait of [1000, 10000]) {
+  test(`Easy Client recovers a failed character list request after ${wait} ms`, async t => {
+    const unavailable = new Response('Unavailable', {status: 503});
+    const fetch = t.mock.fn(async () => unavailable);
+    const page = await bootWithFakeTimers(t, {mode: 'easy', fetch});
+    assert.equal(await page.window.fetch(characterList), unavailable);
+    page.player.loadeddata();
+    await page.wait(wait);
+    assert.equal(page.nodes['#load-error'].hidden, wait === 1000);
+    if (wait === 10000) assert.match(page.details[0], /HTTP 503/);
+    fetch.mock.mockImplementation(async () => ({ok: true}));
+    await page.window.fetch(characterList);
+    await page.wait(120000);
+    assert.equal(page.nodes['#load-error'].hidden, true);
+    assert.deepEqual(page.reports, wait === 1000 ? [] : ['failed']);
+  });
+}
 
 test('foreign requests, successful character list error payloads and later failures stay with the client', async t => {
   const payload = new Response('<Error>Invalid account</Error>');
@@ -538,7 +545,8 @@ test('the editor does not treat character list failures as a game startup failur
   const page = await bootWithFakeTimers(t, {mode: 'editor', fetch: async () => response});
   page.player.loadeddata();
   assert.equal(await page.window.fetch(characterList), response);
-  assert.equal(page.nodes['#startup'].hidden, true);
+  await page.wait(10000);
+  assert.equal(page.nodes['#load-error'].hidden, true);
 });
 
 test('healthy load reports nothing', async t => {
