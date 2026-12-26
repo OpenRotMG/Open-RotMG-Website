@@ -13,6 +13,8 @@ const earlierProgress = () => {
   // Remove only the verified post-migration notes before checking the older catalogue fingerprints.
   const tomb = data.features.find(row => row.id === 'dungeons:tomb-of-the-ancients');
   assert.equal(digest(tomb.audit.differences.splice(1, 1)[0]), 'afee8c8507d8e486626f30cb85c555ac35ff9b2a6eea74975ce1e4c5e26b12e0');
+  const closure = data.features.find(row => row.id === 'realm:realm-closure');
+  assert.equal(digest(closure.audit.differences.pop()), 'fce1bf2b5ca1ae50ca9f998321e148bd652034cd2334327238627d9f07aceff9');
   return data;
 };
 const earlierEvidence = () => {
