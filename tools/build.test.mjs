@@ -468,24 +468,92 @@ test('startup failure shows an error instead of leaving the branding stuck', asy
   assert.equal(errors.length, 1);
 });
 
-async function bootWithFakeTimers(t, {hidden = false} = {}) {
+async function bootWithFakeTimers(t, {hidden = false, mode = 'game', fetch = async () => ({ok: true})} = {}) {
   t.mock.timers.enable({apis: ['setTimeout']});
   const reports = [], details = [], listeners = {}, player = {listeners};
-  const nodes = {'#game': {dataset: {mode: 'game', runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {textContent: 'Downloading game engine: 3.1 of 12.0 MB'}};
+  const nodes = {'#game': {dataset: {mode, runtimeSizes: '{}'}, append() {}}, '#startup': {hidden: false}, '#startup span': {textContent: 'Downloading game engine: 3.1 of 12.0 MB'}, '#load-error': {hidden: true}};
   const document = {hidden, baseURI: 'https://example.test/', querySelector: selector => nodes[selector]};
-  const window = {OpenRotMGDiagnostics: {start() {}}, fetch: async () => ({ok: true}), RufflePlayer: {newest: () => ({createPlayer: () => ({addEventListener: (type, handler) => { player[type] = handler; }, ruffle: () => ({load: async () => {}})})})}};
+  const window = {OpenRotMGDiagnostics: {start() {}}, fetch, RufflePlayer: {newest: () => ({createPlayer: () => ({addEventListener: (type, handler) => { player[type] = handler; }, ruffle: () => ({load: async () => {}})})})}};
   await runInNewContext(readFileSync(new URL('../public/game.js', import.meta.url), 'utf8'), {
-    window, document, URL, ...browserGlobals, setTimeout: (...args) => setTimeout(...args), addEventListener: (type, handler) => { listeners[type] = handler; },
+    window, document, URL, ...browserGlobals,
+    setTimeout: (...args) => setTimeout(...args), addEventListener: (type, handler) => { listeners[type] = handler; },
     OpenRotMGBackend: {...browserGlobals.OpenRotMGBackend, fetch: async (path, init) => { if (path === '/api/client-load') { const {stage, detail} = JSON.parse(init.body); reports.push(stage); details.push(detail); } return {ok: true}; }}
   });
-  return {reports, details, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
+  return {reports, details, nodes, player, document, window, wait: async ms => { t.mock.timers.tick(ms); await new Promise(setImmediate); }};
 }
+
+const characterList = `https://game.example.test/legacy-api/char/list?browser=${browserTab}`;
+test('a persistent character list failure offers reload without hiding a later recovery', async t => {
+  const offline = new TypeError(`Failed to fetch ${characterList}`);
+  const fetch = t.mock.fn(async () => { throw offline; });
+  const page = await bootWithFakeTimers(t, {fetch});
+  const notice = page.nodes['#load-error'];
+  page.player.loadeddata();
+  await assert.rejects(page.window.fetch(new Request(characterList)), error => error === offline);
+  await page.wait(10000);
+  assert.deepEqual(page.reports, ['failed']);
+  assert.match(page.details[0], /character list.*network error/i);
+  assert.doesNotMatch(page.details[0] + notice.textContent, /browser=/);
+  assert.match(notice.textContent, /reload/i);
+  assert.equal(notice.hidden, false);
+  assert.equal(page.nodes['#startup'].hidden, true);
+  assert.equal(fetch.mock.callCount(), 1);
+  fetch.mock.mockImplementation(async () => ({ok: true}));
+  await page.window.fetch(characterList);
+  assert.equal(notice.hidden, true);
+});
+
+for (const wait of [1000, 10000]) {
+  test(`Easy Client recovers a failed character list request after ${wait} ms`, async t => {
+    const unavailable = new Response('Unavailable', {status: 503});
+    const fetch = t.mock.fn(async () => unavailable);
+    const page = await bootWithFakeTimers(t, {mode: 'easy', fetch});
+    assert.equal(await page.window.fetch(characterList), unavailable);
+    page.player.loadeddata();
+    await page.wait(wait);
+    assert.equal(page.nodes['#load-error'].hidden, wait === 1000);
+    if (wait === 10000) assert.match(page.details[0], /HTTP 503/);
+    fetch.mock.mockImplementation(async () => ({ok: true}));
+    await page.window.fetch(characterList);
+    await page.wait(120000);
+    assert.equal(page.nodes['#load-error'].hidden, true);
+    assert.deepEqual(page.reports, wait === 1000 ? [] : ['failed']);
+  });
+}
+
+test('foreign requests, successful character list error payloads and later failures stay with the client', async t => {
+  const payload = new Response('<Error>Invalid account</Error>');
+  const offline = new TypeError('offline');
+  let first = true;
+  const page = await bootWithFakeTimers(t, {fetch: async url => {
+    if (url !== characterList || !first) throw offline;
+    first = false;
+    return payload;
+  }});
+  page.player.loadeddata();
+  await assert.rejects(page.window.fetch(characterList.replace('game.', 'other.')), offline);
+  assert.equal(await page.window.fetch(characterList), payload);
+  assert.equal(await payload.text(), '<Error>Invalid account</Error>');
+  await assert.rejects(page.window.fetch(characterList), offline);
+  await page.wait(120000);
+  assert.equal(page.nodes['#startup'].hidden, true);
+  assert.deepEqual(page.reports, []);
+});
+
+test('the editor does not treat character list failures as a game startup failure', async t => {
+  const response = new Response(null, {status: 503});
+  const page = await bootWithFakeTimers(t, {mode: 'editor', fetch: async () => response});
+  page.player.loadeddata();
+  assert.equal(await page.window.fetch(characterList), response);
+  await page.wait(10000);
+  assert.equal(page.nodes['#load-error'].hidden, true);
+});
 
 test('healthy load reports nothing', async t => {
   const page = await bootWithFakeTimers(t);
   await page.wait(30000);
   page.player.loadeddata();
-  await page.window.fetch('https://game.example.test/legacy-api/char/list?browser=aa');
+  await page.window.fetch(characterList);
   await page.wait(300000);
   assert.deepEqual(page.reports, []);
 });
@@ -515,6 +583,8 @@ test('movie data missing after 120 visible seconds reports stuck once', async t 
 test('loaded movie without a character list request reports no_account_request', async t => {
   const page = await bootWithFakeTimers(t);
   page.player.loadeddata();
+  await page.window.fetch(characterList.replace('game.', 'other.'));
+  await page.window.fetch(characterList.replace('/legacy-api/', '/other/legacy-api/'));
   await page.wait(59999);
   assert.deepEqual(page.reports, []);
   await page.wait(1);
