@@ -9,45 +9,55 @@ window.OpenRotMGBugReport = {
     const refresh = document.querySelector('#bug-refresh');
     const link = document.querySelector('a[href="/#bug-report"]');
     let screenshot, reportId, loaded = false, submitting = false;
-    async function capture() {
-      if (submitting || reportId) return;
+    function capture() {
+      if (refresh.disabled) return;
       submit.disabled = true;
       if (!loaded) { status.textContent = 'Waiting for the game image…'; return; }
+      refresh.disabled = true;
+      screenshot = undefined;
+      image.hidden = true;
+      image.removeAttribute('src');
       status.textContent = 'Capturing your game…';
-      try {
-        screenshot = await new Promise((resolve, reject) => requestAnimationFrame(() => {
-          try {
-            const canvas = player.shadowRoot.querySelector('canvas');
-            if (!canvas || !canvas.width || !canvas.height) throw new Error('Game image is not available yet.');
-            const copy = document.createElement('canvas');
-            copy.width = canvas.width; copy.height = canvas.height;
-            copy.getContext('2d').drawImage(canvas, 0, 0);
-            resolve(copy.toDataURL('image/png'));
-          } catch (error) { reject(error); }
-        }));
-        if (screenshot.length > 1_400_022) throw new Error('Game screenshot exceeds 1 MiB.');
-        image.src = screenshot;
-        image.hidden = false;
-        submit.disabled = false;
-        status.textContent = '';
-      } catch (error) {
-        screenshot = undefined;
-        submit.disabled = true;
-        image.hidden = true;
-        status.textContent = 'Screenshot failed: ' + error.message + ' Use Refresh screenshot to try again.';
-      }
+      requestAnimationFrame(() => {
+        try {
+          const canvas = player.shadowRoot.querySelector('canvas');
+          if (!canvas || !canvas.width || !canvas.height) throw new Error('Game image is not available yet.');
+          const copy = document.createElement('canvas');
+          copy.width = canvas.width; copy.height = canvas.height;
+          const context = copy.getContext('2d');
+          context.drawImage(canvas, 0, 0);
+          // A cleared WebGL buffer still encodes as a valid PNG. Even dark game frames have detail.
+          const {data} = context.getImageData(0, 0, copy.width, copy.height);
+          const pixels = new Uint32Array(data.buffer);
+          const blank = data[3] === 0
+            ? pixels.every((_, i) => data[i * 4 + 3] === 0)
+            : pixels.every(pixel => pixel === pixels[0]);
+          if (blank) throw new Error('Game image is blank. Wait until the game is visible.');
+          const png = copy.toDataURL('image/png');
+          if (png.length > 1_400_022) throw new Error('Game screenshot exceeds 1 MiB.');
+          screenshot = png;
+          image.src = screenshot;
+          image.hidden = false;
+          submit.disabled = false;
+          status.textContent = '';
+        } catch (error) {
+          status.textContent = 'Screenshot failed: ' + error.message + ' Use Refresh screenshot to try again.';
+        } finally {
+          refresh.disabled = false;
+        }
+      });
     }
     function open() {
       panel.hidden = false;
       link.setAttribute('aria-expanded', 'true');
-      void capture();
+      capture();
       panel.scrollIntoView({block: 'nearest'});
     }
-    refresh.addEventListener('click', () => void capture());
+    refresh.addEventListener('click', capture);
     player.addEventListener('loadeddata', () => {
-      loaded = true;
       setTimeout(() => {
-        if (!panel.hidden && !screenshot) void capture();
+        loaded = true;
+        if (!panel.hidden) capture();
       }, 0);
     }, {once: true});
     link.setAttribute('aria-controls', 'bug-report');
