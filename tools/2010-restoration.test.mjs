@@ -8,6 +8,13 @@ import {validateCatalogue as validate2012} from '../public/restoration/catalogue
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 import {withoutNativeBindings} from './bind-restoration-native.mjs';
 const catalogue = () => JSON.parse(read('public/restoration/2010/catalogue.json'));
+const earlierProgress = () => {
+  const data = JSON.parse(read('public/restoration/progress.json'));
+  // Remove only the verified post-migration notes before checking the older catalogue fingerprints.
+  const tomb = data.features.find(row => row.id === 'dungeons:tomb-of-the-ancients');
+  assert.equal(digest(tomb.audit.differences.splice(1, 1)[0]), 'afee8c8507d8e486626f30cb85c555ac35ff9b2a6eea74975ce1e4c5e26b12e0');
+  return data;
+};
 const earlierEvidence = () => {
   const evidence=withoutNativeBindings(JSON.parse(read('public/restoration/evidence.json')));
   for(const [ref,source] of Object.entries(evidence.sources))if(ref.startsWith('xml-prior:')){
@@ -914,7 +921,7 @@ function peelManor1384(data, evidence) {
 }
 
 test('1384 initial-only payload inverse preserves earlier evidence and rejects narrow mutations', () => {
-  const fresh = () => [JSON.parse(read('public/restoration/progress.json')), earlierEvidence()];
+  const fresh = () => [earlierProgress(), earlierEvidence()];
   const preserve = (data, evidence) => {
     assert.match(data.features.find(row => row.id === 'home:browse-realm-portals').audit.differences.pop(), /^Current pool b76d8f52 passes eight/);
     assert.equal(evidence.results['home:browse-realm-portals'].evidence.pop(), 'realm-portals-native-b76d8f52');
@@ -953,7 +960,7 @@ function removeRealmSdkEvidence(data, evidence) {
 }
 
 test('SDK caller and prepared native subchecks preserve all incoming evidence without promoting acceptance', () => {
-  const data = JSON.parse(read('public/restoration/progress.json'));
+  const data = earlierProgress();
   const evidence = earlierEvidence();
   for (const [index, ref] of realmSdkRefs.entries()) {
     const source = evidence.sources[ref];
@@ -996,7 +1003,7 @@ function peelPopulation1344(data, evidence) {
 }
 
 test('1344 prepared pool and two-life closure retain their receipts without promoting whole-feature/history acceptance', () => {
-  const fresh = () => [JSON.parse(read('public/restoration/progress.json')), earlierEvidence()];
+  const fresh = () => [earlierProgress(), earlierEvidence()];
   const preserve = (data, evidence) => {
     removeRealmSdkEvidence(data, evidence);
     peelPopulation1344(data, evidence);
@@ -1021,7 +1028,7 @@ test('1344 prepared pool and two-life closure retain their receipts without prom
 });
 
 test('pending-event credit evidence preserves every incoming value and does not promote native acceptance', () => {
-  const data = JSON.parse(read('public/restoration/progress.json'));
+  const data = earlierProgress();
   const evidence = earlierEvidence();
   removeRealmSdkEvidence(data, evidence);
   peelPopulation1344(data, evidence);

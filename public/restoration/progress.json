@@ -5707,6 +5707,7 @@
         "expected": "Key and earned Sphinx entry, player teleport, escape, local traps, objective sarcophagi/worshippers, dormant statues, Bes/Nut/Geb, artifacts, individual rewards and committed three-boss completion. Target123.5.1 artifact Stasis susceptibility remains authoritative.",
         "differences": [
           "The original map generator was not recovered. Room geometry, pack distribution and loot probabilities remain reconstructed; footage-informed floor bands and pillar offsets are not a tile-exact official template.",
+          "When both turns would hit the same pillar, Bes can slide along its edge. This is a reconstruction: the recovered Orbit rule reverses direction when blocked, but the original collision handling is unknown. https://github.com/OpenRotMG/Open-RotMG-Server/blob/89c15d2e69c6da2f6c6a156342dceb4e466c5859/src/world/xml/movement.rs#L662-L678",
           "Completion credit is queued at the final boss death for a nearby living contributor. An edited April 2012 archived article instead describes Tunnel Rat credit through the ordinary Realm Portal without attending the boss death; its archive date does not authenticate every sentence for 123.5.1: https://github.com/OpenRotMG/Open-RotMG-Server/pull/328#issuecomment-6360068351"
         ],
         "unknowns": [
