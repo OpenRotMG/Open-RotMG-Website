@@ -9,10 +9,10 @@ function reportLoad(stage, detail) {
   }).catch(error => console.error('Client load report failed', error));
 }
 // Ruffle's own failure screen blames the site; a dropped connection only needs a retry.
-function showFailure(detail, error) {
+function showFailure(detail, ...errors) {
   if (failed) return;
   failed = true;
-  console.error(detail, error);
+  console.error(detail, ...errors);
   document.querySelector('#game').dataset.failed = 'true';
   document.querySelector('#startup').hidden = false;
   document.querySelector('#startup span').textContent = 'The game could not finish loading. Check your connection and try again.';
@@ -27,14 +27,23 @@ function showFailure(detail, error) {
 }
 
 // Ruffle reports no download progress, so count its runtime and movie bytes as its own fetches stream them.
-function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
+function showDownloads(movie, movieName, runtimeSizes, assetHashes, characterList) {
   const bar = document.querySelector('#startup progress');
   const label = document.querySelector('#startup span');
   const vendor = new URL('/vendor/', document.baseURI);
   const send = window.fetch;
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, document.baseURI);
-    accountRequested ||= url.pathname.endsWith('/legacy-api/char/list');
+    if (!accountRequested && characterList && url.origin === characterList.origin && url.pathname === characterList.pathname) {
+      accountRequested = true;
+      const response = await send(input, init).catch(error => {
+        // Fetch errors can include the browser session query.
+        showFailure('Character list request failed: network error');
+        throw error;
+      });
+      if (!response.ok) showFailure(`Character list request failed: HTTP ${response.status}`);
+      return response;
+    }
     const runtime = url.origin === vendor.origin && url.pathname.startsWith(vendor.pathname) && url.pathname.endsWith('.wasm');
     if (!runtime && url.href !== movie.href) return send(input, init);
     const interrupted = error => {
@@ -108,6 +117,7 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
   addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
   setTimeout(() => { if (!loaded && !hidden) reportLoad('stuck', `Not loaded after 120 s: ${document.querySelector('#startup span').textContent}`); }, 120000);
   player.addEventListener('loadeddata', () => {
+    if (failed) return;
     loaded = true;
     document.querySelector('#game').dataset.loaded = 'true';
     document.querySelector('#startup').hidden = true;
@@ -140,10 +150,11 @@ function showDownloads(movie, movieName, runtimeSizes, assetHashes) {
     return result.tab;
   }
   const browser = playable ? Array.from(crypto.getRandomValues(new Uint8Array(32)), value => value.toString(16).padStart(2, '0')).join('') : null;
-  const browserRules = browser ? [[/^https?:\/\/127\.0\.0\.1:8080\/char\/list$/, OpenRotMGBackend.url('/legacy-api/char/list').href + `?browser=${browser}`]] : [];
+  const characterList = playable ? OpenRotMGBackend.url('/legacy-api/char/list') : null;
+  const browserRules = browser ? [[/^https?:\/\/127\.0\.0\.1:8080\/char\/list$/, characterList.href + `?browser=${browser}`]] : [];
   const movie = new URL(movies[mode], document.baseURI);
   const assets = document.querySelector('#game').dataset.assetHashes;
-  showDownloads(movie, playable ? 'game client' : 'pixel editor', JSON.parse(document.querySelector('#game').dataset.runtimeSizes), assets === undefined ? {} : JSON.parse(assets));
+  showDownloads(movie, playable ? 'game client' : 'pixel editor', JSON.parse(document.querySelector('#game').dataset.runtimeSizes), assets === undefined ? {} : JSON.parse(assets), characterList);
   await player.ruffle().load({
     url: movie.href,
     autoplay: 'on',
